@@ -1,6 +1,10 @@
 import { computed, ref, watch, type Ref } from 'vue'
 import { getSetupStatus, type PlayerSetupStatus } from '@/api/player-setup'
 
+/** The provider has a sign-in and the player does not work without it. */
+const signInRequired = (status: PlayerSetupStatus | null) =>
+  status?.sign_in != null && status.sign_in.required !== false
+
 /**
  * Tracks whether a player that owns an installation step is actually ready.
  *
@@ -48,8 +52,9 @@ export function usePlayerSetup(
   const setupIncomplete = computed<boolean | null>(() => {
     if (!baseUrl.value) return null
     if (status.value === null) return null
-    // A provider with its own sign-in flow is unfinished until signed in.
-    const needsSignIn = status.value.sign_in != null && !status.value.logged_in
+    // A provider with its own sign-in flow is unfinished until signed in,
+    // unless it declares the sign-in optional.
+    const needsSignIn = signInRequired(status.value) && !status.value.logged_in
     return !status.value.binary_installed || !credentialsSet.value || needsSignIn
   })
 
@@ -58,7 +63,7 @@ export function usePlayerSetup(
   /** The provider has its own sign-in and is not signed in (to the server
    *  selected now). */
   const needsSignIn = computed(
-    () => status.value?.sign_in != null && status.value.logged_in === false,
+    () => signInRequired(status.value) && status.value?.logged_in === false,
   )
 
   watch(baseUrl, refresh, { immediate: true })

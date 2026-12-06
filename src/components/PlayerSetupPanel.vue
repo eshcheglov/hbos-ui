@@ -48,7 +48,11 @@
 
         <template v-else-if="signInCode">
           <p class="setup-code" data-test="signin-code">{{ signInCode }}</p>
-          <p class="setup-line" data-test="signin-instruction">
+          <p v-if="signInUrl" class="setup-line" data-test="signin-url">
+            Open <a :href="signInUrl" target="_blank" rel="noopener">{{ signInUrlLabel }}</a>
+            on your phone or computer and confirm this code.
+          </p>
+          <p v-else class="setup-line" data-test="signin-instruction">
             Open {{ playerName }}, go to your profile &gt; Quick Connect, and enter this
             code.
           </p>
@@ -72,6 +76,13 @@
           </p>
           <p v-if="!status.sign_in.ready" class="setup-line setup-todo" data-test="signin-not-ready">
             {{ status.sign_in.reason ?? `${playerName} cannot sign in yet.` }}
+          </p>
+          <p
+            v-else-if="!status.sign_in.other_server && status.sign_in.required === false"
+            class="setup-line"
+            data-test="signin-optional"
+          >
+            Not signed in. Pick this device in the {{ playerName }} app, or sign in here.
           </p>
           <p v-else-if="!status.sign_in.other_server" class="setup-line" data-test="signin-needed">
             Not signed in yet.
@@ -246,6 +257,16 @@ async function download() {
 }
 
 const signInCode = ref<string | null>(null)
+const signInUrl = ref<string | null>(null)
+// The link as people read it: host and path, without the code query.
+const signInUrlLabel = computed(() => {
+  try {
+    const url = new URL(signInUrl.value ?? '')
+    return url.host + (url.pathname === '/' ? '' : url.pathname)
+  } catch {
+    return signInUrl.value
+  }
+})
 const signInError = ref<string | null>(null)
 const signInBusy = ref(false)
 
@@ -268,6 +289,7 @@ async function pollSignIn() {
       return
     }
     signInCode.value = null
+    signInUrl.value = null
     if (state.state === 'approved') {
       refresh()
     } else if (state.state === 'expired' || state.state === 'failed') {
@@ -287,9 +309,10 @@ async function beginSignIn() {
   signInBusy.value = true
   signInError.value = null
   try {
-    const { code } = await startSignIn(props.baseUrl)
+    const { code, url } = await startSignIn(props.baseUrl)
     if (gen !== signInGen) return
     signInCode.value = code
+    signInUrl.value = url ?? null
     timer = setTimeout(pollSignIn, POLL_MS)
   } catch (e) {
     if (gen !== signInGen) return
@@ -302,6 +325,7 @@ async function beginSignIn() {
 async function cancelPending() {
   abandonSignIn()
   signInCode.value = null
+  signInUrl.value = null
   signInBusy.value = false
   try {
     await cancelSignIn(props.baseUrl)

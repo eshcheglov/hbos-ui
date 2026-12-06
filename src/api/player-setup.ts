@@ -15,11 +15,12 @@ import { apiFetch } from '@/api/http'
  *
  * Optional sign-in flow, announced by `sign_in` in the status response
  * (providers without it are unaffected):
- *   POST   <base>/login   -> { code, expires_in }, or 4xx/5xx { error }
+ *   POST   <base>/login   -> { code, url?, expires_in }, or 4xx/5xx { error }
  *   GET    <base>/login   -> PlayerSignInState, poll until it leaves 'waiting'
  *   DELETE <base>/login   -> cancels a pending code
  *   POST   <base>/logout  -> removes the stored credentials
- * The provider never sends a token.
+ * The provider never sends a token. When it sends `url`, the user opens it
+ * on another device to enter the code there.
  *
  * Spotify Soloist is the case this exists for: its binary may not be
  * redistributed, so the device fetches it from Spotify on request.
@@ -40,7 +41,14 @@ export interface PlayerSetupStatus {
 }
 
 export interface PlayerSetupSignIn {
-  method: 'quick_connect'
+  /** quick_connect: enter the code in the player's own app (Jellyfin).
+   *  device_code: open `url` from the login response and enter the code
+   *  there (OAuth device flow, e.g. Spotify). */
+  method: 'quick_connect' | 'device_code'
+  /** false when the player also works without signing in (Spotify Connect
+   *  over zeroconf): signing out then does not block switching it on.
+   *  Absent means true. */
+  required?: boolean
   /** Signed-in account, null when signed out. */
   account: string | null
   server_name: string | null
@@ -56,6 +64,7 @@ export interface PlayerSetupSignIn {
 export interface PlayerSignInState {
   state: 'idle' | 'waiting' | 'approved' | 'expired' | 'failed'
   code: string | null
+  url?: string | null
   error: string | null
 }
 
@@ -103,7 +112,9 @@ export const getSetupInstallState = (baseUrl: string) =>
 
 /** "risky" tier: may raise the auth prompt. */
 export const startSignIn = (baseUrl: string) =>
-  request<{ code: string; expires_in: number }>(`${baseUrl}/login`, { method: 'POST' })
+  request<{ code: string; url?: string | null; expires_in: number }>(`${baseUrl}/login`, {
+    method: 'POST',
+  })
 
 export const getSignInState = (baseUrl: string) =>
   request<PlayerSignInState>(`${baseUrl}/login`)

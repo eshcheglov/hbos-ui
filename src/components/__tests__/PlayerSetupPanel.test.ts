@@ -170,6 +170,30 @@ describe('PlayerSetupPanel', () => {
       expect(w.find('[data-test="signin-start"]').exists()).toBe(false)
     })
 
+    it('device code: shows the link instead of Quick Connect', async () => {
+      startSignIn.mockResolvedValue({
+        code: 'ABCDEF',
+        url: 'https://spotify.com/pair?code=ABCDEF',
+        expires_in: 3599,
+      })
+      getSignInState.mockResolvedValue({ state: 'waiting', code: 'ABCDEF', error: null })
+      const w = mountIt(true, signInStatus({}, { method: 'device_code', required: false }))
+      await start(w)
+      expect(w.find('[data-test="signin-code"]').text()).toBe('ABCDEF')
+      const link = w.find('[data-test="signin-url"] a')
+      expect(link.attributes('href')).toBe('https://spotify.com/pair?code=ABCDEF')
+      expect(link.text()).toBe('spotify.com/pair')
+      expect(w.text()).not.toContain('Quick Connect')
+    })
+
+    it('optional sign-in says the player also works without it', async () => {
+      const w = mountIt(true, signInStatus({}, { method: 'device_code', required: false }))
+      await flushPromises()
+      expect(w.find('[data-test="signin-optional"]').text()).toContain('Pick this device')
+      expect(w.find('[data-test="signin-needed"]').exists()).toBe(false)
+      expect(w.find('[data-test="signin-start"]').exists()).toBe(true)
+    })
+
     it('polls until approved then emits changed', async () => {
       startSignIn.mockResolvedValue({ code: '314359', expires_in: 300 })
       getSignInState

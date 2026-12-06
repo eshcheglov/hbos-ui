@@ -53,6 +53,15 @@ describe('usePlayerSetup', () => {
     expect(s.setupIncomplete.value).toBe(true)
   })
 
+  it('an optional sign-in does not make setup incomplete', async () => {
+    const optional = { ...signIn, method: 'device_code', required: false }
+    getSetupStatus.mockResolvedValue(status({ sign_in: optional, logged_in: false }))
+    const s = usePlayerSetup(ref('/api/x'), ref(true))
+    await flush()
+    expect(s.setupIncomplete.value).toBe(false)
+    expect(s.needsSignIn.value).toBe(false)
+  })
+
   it('setupIncomplete is false when signed in', async () => {
     getSetupStatus.mockResolvedValue(status({ sign_in: signIn, logged_in: true }))
     const s = usePlayerSetup(ref('/api/x'), ref(true))
